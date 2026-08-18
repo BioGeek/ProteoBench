@@ -9,26 +9,30 @@ spec:
   operator: jobset
   image: proteobench-internal-eval
 
-  # Score the completed held-out runs with ProteoBench's metrics. CPU only: this job reads
+  # Score every completed held-out run with ProteoBench's metrics. CPU only: this job reads
   # prediction CSVs and scores them, it runs no model.
   #
   # Datasets are streamed one at a time and deleted after scoring, so peak disk is one CSV
-  # (~170 MB at the largest) rather than one run (~920 MB) or all six (~5.5 GB).
+  # (~170 MB at the largest) rather than one run (~920 MB) or all sixteen.
   #
   # Runs whose prefix does not exist are skipped with a warning, so this same command can be
-  # re-issued unchanged as the remaining runs land.
+  # re-issued unchanged as further runs land.
   #
-  # All thirteen completed runs, scored into ONE prefix. Earlier jobs split them: 65b8e552 wrote
-  # four runs to `_scored`, then the two knapsack runs went to `_scored_knapsack` after they
-  # crashed on `KeyError: 'U'` (ProteoBench's AA_MASSES covers only the 20 standard residues
-  # and get_token_mass indexed it without a fallback, while the v1.3 133-residue vocabulary
-  # includes selenocysteine and mass-constrained knapsack search emits it -- fixed in 520861a1
-  # and 6625897d). That split is a trap: anyone reading `_scored/metrics.csv` alone silently
-  # got four runs of six, and the next default-path job would have overwritten it. Re-scoring
-  # the eight already done costs about 15 minutes each and buys a single consolidated table.
+  # ALL SIXTEEN runs, scored into ONE prefix, and the full list is deliberate on two counts.
   #
-  # metrics.csv is written once after the loop, so a mid-job failure leaves the existing
-  # `_scored/metrics.csv` untouched rather than replacing it with a partial result.
+  # First, the script writes metrics.csv from whatever --runs it was given (score_runs_aichor.py
+  # combined.to_csv then fs.put to {target}/metrics.csv) -- it does not append and does not skip
+  # runs already scored. Passing only the three new refined runs would therefore REPLACE the
+  # thirteen-run table with a three-row one. That is the same trap as the earlier
+  # `_scored` / `_scored_knapsack` split, where reading `_scored/metrics.csv` alone silently gave
+  # four runs of six.
+  #
+  # Second, and the reason not to just merge locally: the scorer has changed since the thirteen
+  # were scored. 520861a1 and 6625897d added the selenocysteine and out-of-table residue handling,
+  # and the N-terminal length fix landed after that. Scoring three rows with a newer scorer than
+  # the other thirteen would make the table internally inconsistent in a way no column records.
+  # Re-scoring all sixteen costs about four hours of unattended CPU and buys one table produced by
+  # one scorer version.
   command: >
     cd /workspace/ProteoBench/aichor/internal_eval &&
     python score_runs_aichor.py --save-intermediate
@@ -38,13 +42,16 @@ spec:
     instanovo_v1_3_133res_test_beam5
     instanovo_v1_3_133res_test_beam5_refined
     instanovo_v1_3_133res_test_beam10
+    instanovo_v1_3_133res_test_beam10_refined
     instanovo_v1_3_133res_test
     instanovo_v1_3_133res_test_knapsack_beam5_refined
     instanovo_v1_3_133res_test_diffusion_only
     instanovo_v1_2_2_test_greedy
+    instanovo_v1_2_2_test_greedy_refined
     instanovo_v1_2_2_test_beam5
     instanovo_v1_2_2_test_beam5_refined
     instanovo_v1_2_2_test_beam10
+    instanovo_v1_2_2_test_beam10_refined
     instanovo_v1_2_2_test_diffusion_only
 
   types:
