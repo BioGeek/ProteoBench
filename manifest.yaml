@@ -2,63 +2,33 @@
 kind: AIchorManifest
 apiVersion: 0.2.3
 builder:
-  image: proteobench-internal-eval
-  dockerfile: ./aichor/internal_eval/Dockerfile
+  image: proteobench-instanovo-v1-2-2
+  dockerfile: ./aichor/instanovo_v1_2_2/Dockerfile
   context: .
 spec:
   operator: jobset
-  image: proteobench-internal-eval
-
-  # Score every completed held-out run with ProteoBench's metrics. CPU only: this job reads
-  # prediction CSVs and scores them, it runs no model.
+  image: proteobench-instanovo-v1-2-2
+  # Re-score the seven already-computed v1.2.2 prediction sets. No inference, no GPU.
   #
-  # Datasets are streamed one at a time and deleted after scoring, so peak disk is one CSV
-  # (~170 MB at the largest) rather than one run (~920 MB) or all sixteen.
+  # The predictions are unchanged; what changes is the ProteoBench that scores them. The
+  # earlier datapoints came from an editable install of this run branch with setuptools_scm
+  # told to pretend "0.0.0+aichor", so each one records a version that names no commit, and
+  # the code that produced them is not upstream. The image now installs ProteoBench from a
+  # pinned upstream commit, so the recorded version identifies exactly what ran and the
+  # numbers are reproducible from a plain checkout.
   #
-  # Runs whose prefix does not exist are skipped with a warning, so this same command can be
-  # re-issued unchanged as further runs land.
-  #
-  # ALL SIXTEEN runs, scored into ONE prefix, and the full list is deliberate on two counts.
-  #
-  # First, the script writes metrics.csv from whatever --runs it was given (score_runs_aichor.py
-  # combined.to_csv then fs.put to {target}/metrics.csv) -- it does not append and does not skip
-  # runs already scored. Passing only the three new refined runs would therefore REPLACE the
-  # thirteen-run table with a three-row one. That is the same trap as the earlier
-  # `_scored` / `_scored_knapsack` split, where reading `_scored/metrics.csv` alone silently gave
-  # four runs of six.
-  #
-  # Second, and the reason not to just merge locally: the scorer has changed since the thirteen
-  # were scored. 520861a1 and 6625897d added the selenocysteine and out-of-table residue handling,
-  # and the N-terminal length fix landed after that. Scoring three rows with a newer scorer than
-  # the other thirteen would make the table internally inconsistent in a way no column records.
-  # Re-scoring all sixteen costs about four hours of unattended CPU and buys one table produced by
-  # one scorer version.
-  command: >
-    cd /workspace/ProteoBench/aichor/internal_eval &&
-    python score_runs_aichor.py --save-intermediate
-    --out s3://dtu-denovo-s-2e6da747d6d34f62-outputs/evaluation/_scored --runs
-    instanovo_v1_3_133res_test_greedy
-    instanovo_v1_3_133res_test_greedy_refined
-    instanovo_v1_3_133res_test_beam5
-    instanovo_v1_3_133res_test_beam5_refined
-    instanovo_v1_3_133res_test_beam10
-    instanovo_v1_3_133res_test_beam10_refined
-    instanovo_v1_3_133res_test
-    instanovo_v1_3_133res_test_knapsack_beam5_refined
-    instanovo_v1_3_133res_test_diffusion_only
-    instanovo_v1_2_2_test_greedy
-    instanovo_v1_2_2_test_greedy_refined
-    instanovo_v1_2_2_test_beam5
-    instanovo_v1_2_2_test_beam5_refined
-    instanovo_v1_2_2_test_beam10
-    instanovo_v1_2_2_test_beam10_refined
-    instanovo_v1_2_2_test_diffusion_only
-
+  # The "is_temporary" field is deliberately not addressed here. clone_pr() sets it to False
+  # when a datapoint is actually submitted, so True is the correct value for a
+  # pre-submission artifact and no re-score can or should change it.
+  command: cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 && python run_sweep.py --metrics-from greedy=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/5e571fbd-3742-4df4-b6e3-0eb0ecaa95af/instanovo_v1_2_2_greedy/runs/greedy/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from beam10=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/60440cf5-886e-402a-8f0d-c510782f3110/instanovo_v1_2_2_beam10/runs/beam10/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from knapsack_beam10=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/b0c83be5-4bd4-4754-8e2a-1c13403df172/instanovo_v1_2_2_knapsack_beam10/runs/knapsack_beam10/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from greedy_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/ca6da1fc-a334-40f9-9026-9815f84bb405/instanovo_v1_2_2_greedy_refined/runs/greedy_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from beam10_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/181b4ec2-4e42-488f-870b-03d50bba9e37/instanovo_v1_2_2_beam10_refined/runs/beam10_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from knapsack_beam10_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/f1af77d5-2f8f-47ec-b07b-c49225905994/instanovo_v1_2_2_knapsack_beam10_refined/runs/knapsack_beam10_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/013f843b-2624-4a80-8cee-ccaacc1a0342/instanovo_v1_2_2_diffusion_only/runs/diffusion_only/samples/nine_species_balanced_De_Novo/raw_predictions.csv --work-dir /workspace/proteobench_rescore --output-prefix instanovo_v1_2_2_rescore_main
   types:
     worker:
       count: 1
       completions: 1
       parallelisms: 1
       resources:
-        cpus: 4
-        ramRatio: 8
+        # Scoring expands to the full ground-truth row count (779,879) for whichever mode is
+        # being scored, needing roughly 16GB for one. The modes run sequentially, so this is
+        # sized for one at a time with headroom, not for seven at once.
+        cpus: 8
+        ramRatio: 6

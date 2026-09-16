@@ -357,6 +357,29 @@ def user_input_for(config: RunConfig, args: argparse.Namespace) -> dict[str, Any
     }
 
 
+def check_proteobench_version(allow_placeholder: bool = False) -> str:
+    """Return the installed ProteoBench version, refusing a placeholder.
+
+    `DenovoDatapoint.generate_datapoint` stamps `proteobench.__version__` onto every
+    datapoint. When setuptools_scm cannot see git metadata it falls back to a 0.0.0 version,
+    and the resulting datapoint records a version that names no commit -- which is only
+    discovered later, by whoever tries to reproduce the numbers. Failing here costs one
+    build; failing silently costs a resubmission.
+    """
+    import proteobench
+
+    version = proteobench.__version__
+    if version.startswith("0.0.0") and not allow_placeholder:
+        raise SystemExit(
+            f"ProteoBench version is {version!r}, which names no commit and would be written "
+            "into every datapoint this run produces. Build the image with "
+            "PROTEOBENCH_INSTALL_SPEC pointing at a git ref (the default) rather than an "
+            "editable install of a tree without git metadata, or pass "
+            "--allow-placeholder-version for a smoke test whose datapoints are discarded."
+        )
+    return version
+
+
 def compute_metrics(results_csv: Path, config: RunConfig, args: argparse.Namespace, run_dir: Path) -> dict[str, Any]:
     from proteobench.datapoint.denovo_datapoint import DenovoDatapoint
     from proteobench.io.parsing.parse_denovo import load_input_file
@@ -566,6 +589,14 @@ def parse_args() -> argparse.Namespace:
     mode.add_argument("--smoke", action="store_true", help="Run on the small local smoke-test MGF and skip metrics.")
     mode.add_argument("--full", action="store_true", help="Run on the full ProteoBench dataset and compute metrics.")
     parser.add_argument("--input-mgf", help="Use a specific MGF file instead of downloading the full dataset.")
+    parser.add_argument(
+        "--allow-placeholder-version",
+        action="store_true",
+        help=(
+            "Proceed even when the installed ProteoBench reports a 0.0.0 version. Only for "
+            "smoke tests; datapoints produced this way record no usable version."
+        ),
+    )
     parser.add_argument("--input-dir", help="Use all .mgf/.mgf.gz files in this directory.")
     parser.add_argument("--work-dir", default="outputs", help="Local working/output directory.")
     parser.add_argument("--output-prefix", default="instanovo_v1_2_2", help="Prefix used under the output target when syncing results.")
@@ -651,6 +682,7 @@ def report_proteobench_install() -> None:
 def run_metrics_only(args: argparse.Namespace, work_dir: Path, output_dir: Path) -> dict[str, dict[str, Any]]:
     """Score already-computed predictions, without touching a GPU."""
     report_proteobench_install()
+    print(f"ProteoBench version: {check_proteobench_version(args.allow_placeholder_version)}", flush=True)
     requested = parse_metrics_from(args.metrics_from)
     print(f"Metrics-only for {len(requested)} mode(s): {', '.join(c.name for c, _ in requested)}", flush=True)
 
