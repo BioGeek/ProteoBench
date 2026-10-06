@@ -36,7 +36,13 @@ ARG TORCH_INSTALL_SPEC="torch<2.6"
 # stamped into the `proteobench_version` field of every datapoint the run produced, naming
 # no commit. A pip install from a git ref carries the history, so the version resolves on
 # its own and identifies exactly what scored the predictions.
-ARG PROTEOBENCH_INSTALL_SPEC="proteobench[dev] @ git+https://github.com/Proteobench/ProteoBench.git@bdf7a160"
+# Pinned to the N-terminal length fix, rebased onto upstream main. Without it, scoring a
+# v1.3.0 mode dies in collapse_aa_scores with "All arrays must be of the same length":
+# the 133-residue vocabulary produces peptidoforms whose N-terminal group is one token
+# to the de novo tokenizer but two to the scorer, so the per-residue scores and the
+# match arrays come out different lengths. That is why one v1.3.0 mode has predictions
+# but never got a datapoint.
+ARG PROTEOBENCH_INSTALL_SPEC="proteobench[dev] @ git+https://github.com/BioGeek/ProteoBench.git@9888c78a"
 
 RUN python -m pip install --no-cache-dir --upgrade pip uv \
     && uv venv /opt/venv \
