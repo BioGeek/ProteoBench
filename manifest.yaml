@@ -8,27 +8,21 @@ builder:
 spec:
   operator: jobset
   image: proteobench-instanovo-v1-2-2
-  # Re-score the seven already-computed v1.2.2 prediction sets. No inference, no GPU.
+  # Score the one v1.3.0 mode that never got a datapoint. Its predictions and intermediate
+  # are already on the bucket; only the scoring step is missing, so this is CPU-only and
+  # does no inference.
   #
-  # The predictions are unchanged; what changes is the ProteoBench that scores them. The
-  # earlier datapoints came from an editable install of this run branch with setuptools_scm
-  # told to pretend "0.0.0+aichor", so each one records a version that names no commit, and
-  # the code that produced them is not upstream. The image now installs ProteoBench from a
-  # pinned upstream commit, so the recorded version identifies exactly what ran and the
-  # numbers are reproducible from a plain checkout.
-  #
-  # The "is_temporary" field is deliberately not addressed here. clone_pr() sets it to False
-  # when a datapoint is actually submitted, so True is the correct value for a
-  # pre-submission artifact and no re-score can or should change it.
-  command: cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 && python run_sweep.py --metrics-from greedy=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/5e571fbd-3742-4df4-b6e3-0eb0ecaa95af/instanovo_v1_2_2_greedy/runs/greedy/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from beam10=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/60440cf5-886e-402a-8f0d-c510782f3110/instanovo_v1_2_2_beam10/runs/beam10/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from knapsack_beam10=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/b0c83be5-4bd4-4754-8e2a-1c13403df172/instanovo_v1_2_2_knapsack_beam10/runs/knapsack_beam10/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from greedy_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/ca6da1fc-a334-40f9-9026-9815f84bb405/instanovo_v1_2_2_greedy_refined/runs/greedy_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from beam10_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/181b4ec2-4e42-488f-870b-03d50bba9e37/instanovo_v1_2_2_beam10_refined/runs/beam10_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from knapsack_beam10_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/f1af77d5-2f8f-47ec-b07b-c49225905994/instanovo_v1_2_2_knapsack_beam10_refined/runs/knapsack_beam10_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/013f843b-2624-4a80-8cee-ccaacc1a0342/instanovo_v1_2_2_diffusion_only/runs/diffusion_only/samples/nine_species_balanced_De_Novo/raw_predictions.csv --work-dir /workspace/proteobench_rescore --output-prefix instanovo_v1_2_2_rescore_main
+  # ProteoBench is pinned to the same upstream commit the v1.2.2 re-score used, so this
+  # number is directly comparable with that table rather than with the older v1.3.0 runs,
+  # which were scored by this branch's own checkout and recorded no usable version.
+  command: cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 && python run_sweep.py --metrics-from knapsack_beam10_refined=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/00238fba-def9-45ca-a8a8-52c3bed8b9d1/instanovo_v1_3_0_knapsack_beam10_refined/runs/knapsack_beam10_refined/samples/nine_species_balanced_De_Novo/raw_predictions.csv --work-dir /workspace/proteobench_v130_knapsack_refined --output-prefix instanovo_v1_3_0_knapsack_beam10_refined_metrics
   types:
     worker:
       count: 1
       completions: 1
       parallelisms: 1
       resources:
-        # Scoring expands to the full ground-truth row count (779,879) for whichever mode is
-        # being scored, needing roughly 16GB for one. The modes run sequentially, so this is
-        # sized for one at a time with headroom, not for seven at once.
+        # Scoring expands to the full ground-truth row count (779,879) whichever mode is
+        # being scored, and needs roughly 16GB. One mode only.
         cpus: 8
         ramRatio: 6
