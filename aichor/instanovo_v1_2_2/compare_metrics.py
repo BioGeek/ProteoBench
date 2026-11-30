@@ -91,6 +91,7 @@ def proteobench_metrics(standard_format, config, run_dir: Path) -> dict:
     args = SimpleNamespace(
         instanovo_model=DEFAULT_INSTANOVO_MODEL,
         instanovo_plus_model=DEFAULT_INSTANOVO_PLUS_MODEL,
+        software_version="1.2.2",
     )
     datapoint = DenovoDatapoint.generate_datapoint(
         intermediate=intermediate,

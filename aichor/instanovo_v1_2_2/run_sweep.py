@@ -348,12 +348,12 @@ def user_input_for(config: RunConfig, args: argparse.Namespace) -> dict[str, Any
         checkpoint = f"{args.instanovo_model}; {args.instanovo_plus_model}"
 
     return {
-        "software_version": "1.2.2",
+        "software_version": args.software_version,
         "checkpoint": checkpoint,
         "n_beams": "" if config.diffusion_only else str(config.num_beams),
         **INFERENCE_PARAMETERS,
         "decoding_strategy": config.decoding_strategy,
-        "comments_for_plotting": f"InstaNovo v1.2.2 {config.name}",
+        "comments_for_plotting": f"InstaNovo v{args.software_version} {config.name}",
     }
 
 
@@ -611,6 +611,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--knapsack-path", help="Shared InstaNovo knapsack cache directory.")
     parser.add_argument("--instanovo-model", default=DEFAULT_INSTANOVO_MODEL)
     parser.add_argument("--instanovo-plus-model", default=DEFAULT_INSTANOVO_PLUS_MODEL)
+    parser.add_argument(
+        "--software-version",
+        default="1.2.2",
+        help="InstaNovo version the datapoint records, for predictions made by another release than the image installs.",
+    )
     parser.add_argument(
         "--extra-override",
         action="append",

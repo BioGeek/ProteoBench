@@ -5,27 +5,36 @@ builder:
   image: proteobench-instanovo-v1-2-2
   dockerfile: ./aichor/instanovo_v1_2_2/Dockerfile
   context: .
+  buildArgs:
+    # The pin of the v1.2.2 re-score (453d745e), so the result compares with its table. The fixed
+    # pin 9888c78a is needed only if a prediction stacks carbamylation and ammonia loss on the
+    # N-terminus ([UNIMOD:5][UNIMOD:385]), which this pin fails to score.
+    PROTEOBENCH_INSTALL_SPEC: "proteobench[dev] @ git+https://github.com/Proteobench/ProteoBench.git@bdf7a160"
 spec:
   operator: jobset
   image: proteobench-instanovo-v1-2-2
-  # Push the v1.2.2 prediction files from this bucket to an existing Zenodo draft.
+  # Score InstaNovo+ v1.3.0 (fp16, seed 101, stage 1 at 200 diffusion steps) on its own, from
+  # the predictions InstaNovo-internal job 3d8cff16 made with the diffusion_only command of
+  # run_sweep.py. No inference and no GPU. The InstaNovo in this image is 1.2.2, which only
+  # the datapoint metadata sees: --metrics-from reads the CSV and never loads a model.
   #
-  # This runs here rather than on a laptop because the path from southern Africa to Zenodo
-  # in Geneva is ~220 ms, which pins a single TCP stream to about 164 KB/s whatever the line
-  # speed is. A 650 MB file then needs a 70-minute PUT that never drops, and repeatedly it
-  # did not. The predictions already live on this bucket and this datacentre has a short,
-  # stable path to Europe.
-  #
-  # No GPU, no inference: fetch, gzip, PUT. The Zenodo token is read at runtime from the
-  # private inputs bucket, deliberately not from this file, which is committed.
-  command: cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 && python zenodo_from_bucket.py --deposition-id 23291085
+  # The predictions used the v1.3.0 inference defaults, which differ from INFERENCE_PARAMETERS
+  # in isotope_error_range ([0, 2], not [0, 1]), so the parameter columns of the datapoint
+  # describe the v1.2.2 runs, not this one.
+  command: >
+    cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 &&
+    python run_sweep.py
+    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/3d8cff16-0c10-4e37-9d3d-147a636cb9af/predictions/diffusion_only/raw_predictions.csv
+    --instanovo-plus-model s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/3d13cf49-7310-4153-9a22-735ce22d03ef/checkpoints/instanovoplus-v1.3.0-fp16-200-steps/model_best.ckpt
+    --software-version 1.3.0
+    --work-dir /workspace/proteobench_rescore
+    --output-prefix instanovoplus_v1_3_0_fp16_seed101_diffusion_only
   types:
     worker:
       count: 1
       completions: 1
       parallelisms: 1
       resources:
-        # Each file is fetched, gzipped and uploaded one at a time, then deleted, so the
-        # disk only ever holds one raw CSV (~2.5 GB for the beam modes) plus its archive.
+        # Scoring expands to the full ground-truth row count (779,879) and needs roughly 16GB.
         cpus: 8
-        ramRatio: 4
+        ramRatio: 6
