@@ -13,9 +13,9 @@ builder:
 spec:
   operator: jobset
   image: proteobench-instanovo-v1-2-2
-  # Score InstaNovo+ v1.3.0 (fp16, seed 101, stage 1 at 200 diffusion steps) on its own, from
-  # the predictions InstaNovo-internal job 3d8cff16 made with the diffusion_only command of
-  # run_sweep.py. No inference and no GPU. The InstaNovo in this image is 1.2.2, which only
+  # Score InstaNovo+ v1.3.0 (fp16, seed 101, distilled to 20 diffusion steps) on its own, from
+  # the predictions InstaNovo-internal job 9c64fc5a made with the diffusion_only command of
+  # run_sweep.py, with model_best.ckpt of the distillation 2af62a68. No inference and no GPU. The InstaNovo in this image is 1.2.2, which only
   # the datapoint metadata sees: --metrics-from reads the CSV and never loads a model.
   #
   # The predictions used the v1.3.0 inference defaults, which differ from INFERENCE_PARAMETERS
@@ -24,11 +24,11 @@ spec:
   command: >
     cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 &&
     python run_sweep.py
-    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/3d8cff16-0c10-4e37-9d3d-147a636cb9af/predictions/diffusion_only/raw_predictions.csv
-    --instanovo-plus-model s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/3d13cf49-7310-4153-9a22-735ce22d03ef/checkpoints/instanovoplus-v1.3.0-fp16-200-steps/model_best.ckpt
+    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/9c64fc5a-2a49-42e3-8b54-beb3e8d8f51c/predictions/diffusion_only/raw_predictions.csv
+    --instanovo-plus-model s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/2af62a68-d40d-4688-a821-91e72e6883a1/checkpoints/instanovoplus-v1.3.0-fp16/model_best.ckpt
     --software-version 1.3.0
     --work-dir /workspace/proteobench_rescore
-    --output-prefix instanovoplus_v1_3_0_fp16_seed101_diffusion_only
+    --output-prefix instanovoplus_v1_3_0_fp16_seed101_distilled_diffusion_only
   types:
     worker:
       count: 1
