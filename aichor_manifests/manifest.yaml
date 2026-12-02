@@ -6,29 +6,35 @@ builder:
   dockerfile: ./aichor/instanovo_v1_2_2/Dockerfile
   context: .
   buildArgs:
-    # The pin of the v1.2.2 re-score (453d745e), so the result compares with its table. The fixed
-    # pin 9888c78a is needed only if a prediction stacks carbamylation and ammonia loss on the
-    # N-terminus ([UNIMOD:5][UNIMOD:385]), which this pin fails to score.
-    PROTEOBENCH_INSTALL_SPEC: "proteobench[dev] @ git+https://github.com/Proteobench/ProteoBench.git@bdf7a160"
+    # The N-terminal length fix. The pin of the v1.2.2 re-score (bdf7a160) fails in collapse_aa_scores
+    # ("All arrays must be of the same length") on v1.3.0 predictions that stack carbamylation and
+    # ammonia loss on the N-terminus ([UNIMOD:5][UNIMOD:385]), as job 8ff58ab4 did.
+    PROTEOBENCH_INSTALL_SPEC: "proteobench[dev] @ git+https://github.com/BioGeek/ProteoBench.git@9888c78a"
 spec:
   operator: jobset
   image: proteobench-instanovo-v1-2-2
   # Score InstaNovo+ v1.3.0 (fp16, seed 101, distilled to 20 diffusion steps) on its own, from
   # the predictions InstaNovo-internal job 9c64fc5a made with the diffusion_only command of
-  # run_sweep.py, with model_best.ckpt of the distillation 2af62a68. No inference and no GPU. The InstaNovo in this image is 1.2.2, which only
-  # the datapoint metadata sees: --metrics-from reads the CSV and never loads a model.
+  # run_sweep.py, with model_best.ckpt of the distillation 2af62a68. As a control, re-score the
+  # released InstaNovo+ v1.1.0 alone (453d745e, peptide mass recall 0.714 at bdf7a160) at the same
+  # pin, so both numbers come from one ProteoBench version. No inference and no GPU: --metrics-from
+  # reads the CSV and never loads a model.
   #
-  # The predictions used the v1.3.0 inference defaults, which differ from INFERENCE_PARAMETERS
-  # in isotope_error_range ([0, 2], not [0, 1]), so the parameter columns of the datapoint
-  # describe the v1.2.2 runs, not this one.
+  # The v1.3.0 predictions used the v1.3.0 inference defaults, which differ from INFERENCE_PARAMETERS
+  # in isotope_error_range ([0, 2], not [0, 1]), so the parameter columns of its datapoint describe
+  # the v1.2.2 runs, not this one.
   command: >
     cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 &&
     python run_sweep.py
     --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/9c64fc5a-2a49-42e3-8b54-beb3e8d8f51c/predictions/diffusion_only/raw_predictions.csv
     --instanovo-plus-model s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/2af62a68-d40d-4688-a821-91e72e6883a1/checkpoints/instanovoplus-v1.3.0-fp16/model_best.ckpt
     --software-version 1.3.0
-    --work-dir /workspace/proteobench_rescore
-    --output-prefix instanovoplus_v1_3_0_fp16_seed101_distilled_diffusion_only
+    --work-dir /workspace/proteobench_v130
+    --output-prefix instanovoplus_v1_3_0_fp16_seed101_distilled_diffusion_only &&
+    python run_sweep.py
+    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/453d745e-7e9f-48b4-980d-07180b3d1f32/instanovo_v1_2_2_rescore_main/runs/diffusion_only/raw_predictions.csv
+    --work-dir /workspace/proteobench_v110
+    --output-prefix instanovoplus_v1_1_0_diffusion_only_nterm_fix
   types:
     worker:
       count: 1
