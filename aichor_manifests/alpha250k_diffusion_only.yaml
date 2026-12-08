@@ -1,4 +1,4 @@
-# Scores the proposed InstaNovo+ alpha on its own (AIchor ad01dfd2's predictions) on nine-species, as 0c8e38ba
+# Scores the proposed InstaNovo+ alpha on its own (AIchor 7a9e6b6d's predictions) on nine-species, as 0c8e38ba
 # scored seed 101's distilled InstaNovo+ alone (0.705) and the released v1.1.0 (0.714), with the same ProteoBench pin.
 kind: AIchorManifest
 apiVersion: 0.2.3
@@ -22,7 +22,7 @@ spec:
   command: >
     cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 &&
     python run_sweep.py
-    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/ad01dfd2-a33c-4fc7-aa27-b105e3d35987/predictions/diffusion_only/raw_predictions.csv
+    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/7a9e6b6d-fdfe-4eaf-be07-c4248c3d0380/predictions/diffusion_only/raw_predictions.csv
     --instanovo-plus-model s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/78af3837-e8db-48ef-867f-67036cf03597/checkpoints/instanovoplus-v1.3.0-fp16-seed102-long-distill/model_epoch_01_step_250000.ckpt
     --software-version 1.3.0
     --work-dir /workspace/proteobench_v130_alpha250k_alone
