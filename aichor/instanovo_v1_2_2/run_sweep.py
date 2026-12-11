@@ -347,14 +347,31 @@ def user_input_for(config: RunConfig, args: argparse.Namespace) -> dict[str, Any
     elif config.with_refinement:
         checkpoint = f"{args.instanovo_model}; {args.instanovo_plus_model}"
 
+    label = f"{args.label} " if args.label else ""
     return {
         "software_version": args.software_version,
         "checkpoint": checkpoint,
         "n_beams": "" if config.diffusion_only else str(config.num_beams),
         **INFERENCE_PARAMETERS,
+        **parse_parameters(args.parameter),
         "decoding_strategy": config.decoding_strategy,
-        "comments_for_plotting": f"InstaNovo v{args.software_version} {config.name}",
+        "comments_for_plotting": f"InstaNovo v{args.software_version} {label}{config.name}",
     }
+
+
+def parse_parameters(entries: list[str]) -> dict[str, str]:
+    """Parse ``KEY=VALUE`` pairs that replace entries of INFERENCE_PARAMETERS.
+
+    For example ``isotope_error_range=[0, 2]`` records the range of a release whose default differs from 1.2.2's.
+    """
+    parsed = {}
+    for entry in entries:
+        key, sep, value = entry.partition("=")
+        key = key.strip()
+        if not sep or key not in INFERENCE_PARAMETERS:
+            raise ValueError(f"--parameter expects KEY=VALUE with KEY one of {sorted(INFERENCE_PARAMETERS)}, got {entry!r}")
+        parsed[key] = value.strip()
+    return parsed
 
 
 def check_proteobench_version(allow_placeholder: bool = False) -> str:
@@ -615,6 +632,17 @@ def parse_args() -> argparse.Namespace:
         "--software-version",
         default="1.2.2",
         help="InstaNovo version the datapoint records, for predictions made by another release than the image installs.",
+    )
+    parser.add_argument(
+        "--label",
+        help="Words put between the version and the mode in the datapoint's plot comment, e.g. 'ensemble of 3 seeds'.",
+    )
+    parser.add_argument(
+        "--parameter",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Replaces an inference parameter the datapoint records, e.g. 'isotope_error_range=[0, 2]'. Repeatable.",
     )
     parser.add_argument(
         "--extra-override",

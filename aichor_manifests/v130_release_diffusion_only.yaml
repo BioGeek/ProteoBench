@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://instadeep.aichor.ai/schema/latest/manifest.schema.json
+kind: AIchorManifest
+apiVersion: 0.2.3
+builder:
+  image: proteobench-instanovo-v1-2-2
+  dockerfile: ./aichor/instanovo_v1_2_2/Dockerfile
+  context: .
+  buildArgs:
+    # The N-terminal length fix. The pin of the v1.2.2 re-score (bdf7a160) fails in collapse_aa_scores
+    # ("All arrays must be of the same length") on v1.3.0 predictions that stack carbamylation and
+    # ammonia loss on the N-terminus ([UNIMOD:5][UNIMOD:385]), as job 8ff58ab4 did.
+    PROTEOBENCH_INSTALL_SPEC: "proteobench[dev] @ git+https://github.com/BioGeek/ProteoBench.git@9888c78a"
+spec:
+  operator: jobset
+  image: proteobench-instanovo-v1-2-2
+  # Score the v1.3.0 release for ProteoBench: instanovoplus-v1.3.0-alpha on its own, the released checkpoints by model id with the
+  # release settings, from the predictions InstaNovo-internal job 0f1fb14c-8f46-4f72-b7f2-9acb005c6e33 made (branch run/proteobench-v1.3.0).
+  # Same pin as seed102_alpha250k_evalmode.yaml. No inference and no GPU.
+  command: >
+    cd /workspace/ProteoBench/aichor/instanovo_v1_2_2 &&
+    python run_sweep.py
+    --metrics-from diffusion_only=s3://dtu-denovo-s-2e6da747d6d34f62-outputs/output/0f1fb14c-8f46-4f72-b7f2-9acb005c6e33/predictions/diffusion_only/raw_predictions.csv
+    --instanovo-model 'instanovo-v1.3.0'
+    --instanovo-plus-model instanovoplus-v1.3.0-alpha
+    --software-version 1.3.0
+    --parameter 'isotope_error_range=[0, 2]'
+    --work-dir /workspace/proteobench_v130_release_diffusion_only
+    --output-prefix instanovo_v1_3_0_release_diffusion_only
+  types:
+    worker:
+      count: 1
+      completions: 1
+      parallelisms: 1
+      resources:
+        # Scoring expands to the full ground-truth row count (779,879) and needs roughly 16GB.
+        cpus: 8
+        ramRatio: 6
